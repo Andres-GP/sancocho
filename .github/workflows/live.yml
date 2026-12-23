@@ -1,0 +1,21 @@
+name: Live API check
+
+# The source portals change without notice. This catches it before users do.
+on:
+  schedule:
+    - cron: "0 11 * * 1" # Mondays, 06:00 Bogotá
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run pytest -m live --no-cov
+        env:
+          SANCOCHO_SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
