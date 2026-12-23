@@ -11,7 +11,7 @@ from sancocho import Supersociedades, latest
 
 with Supersociedades() as ss:
     balance = ss.statements(830010665, "balance", year=2018)
-    print(latest(balance, "Activos totales").value)
+    print(latest(balance, "Total de activos").value)
 ```
 
 - [Supersociedades](supersociedades.md): financial statements of Colombian companies since 2015.
