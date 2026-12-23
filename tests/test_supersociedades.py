@@ -71,7 +71,7 @@ def test_concept_key_matches_broken_accents() -> None:
 
 def test_statements_are_typed(ss: Supersociedades, mock_api: respx.MockRouter) -> None:
     route = mock_api.get(f"/resource/{Statement.BALANCE.value}.json").mock(
-        return_value=httpx.Response(200, json=[row("Activos totales", "1500.5")])
+        return_value=httpx.Response(200, json=[row("Total de activos", "1500.5")])
     )
     [line] = ss.statements(830010665, "balance", year=2018)
     assert line.value == Decimal("1500.5")
@@ -157,9 +157,9 @@ def test_frame_and_latest(ss: Supersociedades, mock_api: respx.MockRouter) -> No
         return_value=httpx.Response(
             200,
             json=[
-                row("Activos totales", "90", period="2017-dic-31"),
-                row("Activos totales", "100", period="Periodo Actual", cutoff="2017-12-31"),
-                row("Activos totales", "120", period="Periodo Actual"),
+                row("Total de activos", "90", period="2017-dic-31"),
+                row("Total de activos", "100", period="Periodo Actual", cutoff="2017-12-31"),
+                row("Total de activos", "120", period="Periodo Actual"),
                 row("Pasivos totales", "50"),
             ],
         )
@@ -167,7 +167,7 @@ def test_frame_and_latest(ss: Supersociedades, mock_api: respx.MockRouter) -> No
     frame = ss.frame(1)
     assert isinstance(frame, pd.DataFrame)
     assert len(frame) == 4
-    newest = latest(ss.statements(1), "activos TOTALES")
+    newest = latest(ss.statements(1), "total DE ACTIVOS")
     assert newest is not None
     assert newest.value == Decimal(120)
     assert latest([], "x") is None

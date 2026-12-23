@@ -31,6 +31,7 @@ Colombia publishes a lot of financial data, and almost none of it is easy to use
 ```bash
 pip install sancocho            # or: uv add sancocho
 pip install "sancocho[pandas]"  # adds DataFrame output
+pip install "sancocho[mcp]"     # adds the MCP server for AI agents
 ```
 
 ## Quick start
@@ -43,13 +44,38 @@ with Supersociedades() as ss:
     print(company.name, company.status, company.ciiu)
 
     balance = ss.statements(830010665, "balance", year=2018)
-    assets = latest(balance, "Activos totales")
+    assets = latest(balance, "Total de activos")
     print(assets.value, assets.cutoff)
 
     df = ss.frame(830010665, "income")  # pandas DataFrame
 ```
 
 Every value comes back typed (`Decimal`, `date`, enums) and validated with Pydantic.
+
+## Use it from any AI agent (MCP)
+
+`sancocho` ships an [MCP](https://modelcontextprotocol.io) server, so Claude, Cursor or any MCP client can look up Colombian companies directly.
+
+```bash
+pip install "sancocho[mcp]"
+```
+
+```json
+{
+  "mcpServers": {
+    "sancocho": { "command": "sancocho-mcp" }
+  }
+}
+```
+
+| Tool | What it does |
+|---|---|
+| `company_profile` | Name, legal form, status, activity and location |
+| `financial_statement` | Lines of the balance sheet, income statement or cash flow |
+| `list_concepts` | Exact concept names a company reports, so the agent never guesses them |
+| `latest_value` | Newest reported value of one concept, with its filing id for citation |
+
+Every tool is read-only, results are capped so they never flood the model's context, and the server tells the model to cite the filing behind each number.
 
 ## What's in the pot
 
