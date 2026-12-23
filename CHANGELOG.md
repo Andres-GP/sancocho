@@ -1,0 +1,14 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- `SocrataClient`: typed client for Socrata portals with stable paging, retries and app tokens.
+- `Supersociedades`: financial statements (balance, income, cash flow) and company profiles from NIIF filings since 2015.
+- Accent-insensitive concept matching that survives the broken characters in the source.
+- Weekly live check against datos.gov.co.

@@ -1,0 +1,32 @@
+site_name: sancocho
+site_description: Colombian financial open data, all in one pot.
+repo_url: https://github.com/Andres-GP/sancocho
+repo_name: Andres-GP/sancocho
+theme:
+  name: material
+  palette:
+    - scheme: default
+      primary: black
+      accent: amber
+      toggle: { icon: material/weather-night, name: Dark mode }
+    - scheme: slate
+      primary: black
+      accent: amber
+      toggle: { icon: material/weather-sunny, name: Light mode }
+  features: [content.code.copy, navigation.sections, navigation.top]
+nav:
+  - Home: index.md
+  - Supersociedades: supersociedades.md
+  - Socrata portals: socrata.md
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options: { show_source: false, docstring_style: google, members_order: source }
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - tables
