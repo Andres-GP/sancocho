@@ -31,6 +31,12 @@ dependencies = [
 
 [project.optional-dependencies]
 pandas = ["pandas>=2.2"]
+mcp = [
+    "mcp>=2.4",
+]
+
+[project.scripts]
+sancocho-mcp = "sancocho.mcp_server:main"
 
 [project.urls]
 Homepage = "https://github.com/Andres-GP/sancocho"
@@ -40,6 +46,7 @@ Changelog = "https://github.com/Andres-GP/sancocho/blob/main/CHANGELOG.md"
 
 [dependency-groups]
 dev = [
+  "mcp>=2.4",
   "mypy>=1.13",
   "pandas>=2.2",
   "pandas-stubs>=2.2",
