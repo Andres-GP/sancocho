@@ -52,6 +52,18 @@ with Supersociedades() as ss:
 
 Every value comes back typed (`Decimal`, `date`, enums) and validated with Pydantic.
 
+Need dollars? The official exchange rate (TRM) is in the pot too:
+
+```python
+from datetime import date
+from sancocho import Trm
+
+with Trm() as trm:
+    trm.latest().value                # today's rate, COP per USD
+    trm.on(date(2024, 12, 29)).value  # weekends and holidays included
+    trm.average(2024)                 # day-weighted, for converting a whole income statement
+```
+
 ## Use it from any AI agent (MCP)
 
 `sancocho` ships an [MCP](https://modelcontextprotocol.io) server, so Claude, Cursor or any MCP client can look up Colombian companies directly.
@@ -74,6 +86,7 @@ pip install "sancocho[mcp]"
 | `financial_statement` | Lines of the balance sheet, income statement or cash flow |
 | `list_concepts` | Exact concept names a company reports, so the agent never guesses them |
 | `latest_value` | Newest reported value of one concept, with its filing id for citation |
+| `exchange_rate` | Official COP/USD rate for a day, a year average, or the latest |
 
 Every tool is read-only, results are capped so they never flood the model's context, and the server tells the model to cite the filing behind each number.
 
@@ -83,7 +96,8 @@ Every tool is read-only, results are capped so they never flood the model's cont
 |---|---|---|
 | **Supersociedades** via datos.gov.co | Balance sheet, income statement, cash flow and company profile, NIIF/IFRS, 2015 onwards | ✅ Available |
 | **Any Socrata portal** | Generic `SocrataClient` with paging, retries and app tokens | ✅ Available |
-| **Banco de la República** | TRM, policy rate, IBR, TES curve | 🛠️ Next |
+| **TRM** (Superintendencia Financiera) via datos.gov.co | Daily COP/USD rate since 1991, year averages | ✅ Available |
+| **Banco de la República** | Policy rate, IBR, TES curve | 🛠️ Next |
 | **Superintendencia Financiera** | Issuer disclosures (*información relevante*) | 🗺️ Planned |
 
 ## Design choices
@@ -96,7 +110,7 @@ Every tool is read-only, results are capped so they never flood the model's cont
 
 ## Quality
 
-- `mypy --strict`, Ruff lint and format, 99% branch coverage, Python 3.11 to 3.14.
+- `mypy --strict`, Ruff lint and format, 100% branch coverage, Python 3.11 to 3.14.
 - A weekly CI job runs the test suite against the real APIs.
 - Releases publish to PyPI through trusted publishing, so no API token is stored anywhere.
 

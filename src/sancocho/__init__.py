@@ -21,6 +21,7 @@ from sancocho.supersociedades import (
     Supersociedades,
     latest,
 )
+from sancocho.trm import ExchangeRate, Trm
 
 try:
     __version__ = version("sancocho")
@@ -29,6 +30,7 @@ except PackageNotFoundError:  # pragma: no cover - only when running from a raw 
 
 __all__ = [
     "CompanyProfile",
+    "ExchangeRate",
     "FinancialLine",
     "Framework",
     "PeriodKind",
@@ -38,6 +40,7 @@ __all__ = [
     "SourceError",
     "Statement",
     "Supersociedades",
+    "Trm",
     "__version__",
     "latest",
 ]

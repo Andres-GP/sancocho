@@ -31,7 +31,13 @@ async def call(ss: Supersociedades, tool: str, args: dict[str, Any]) -> Any:
 async def test_lists_read_only_tools(ss: Supersociedades) -> None:
     tools = await create_server(ss).list_tools()
     names = {t.name for t in tools}
-    assert names == {"company_profile", "financial_statement", "list_concepts", "latest_value"}
+    assert names == {
+        "company_profile",
+        "financial_statement",
+        "list_concepts",
+        "latest_value",
+        "exchange_rate",
+    }
     assert all(t.annotations and t.annotations.read_only_hint for t in tools)
 
 
@@ -83,3 +89,41 @@ async def test_list_concepts(ss: Supersociedades, mock_api: respx.MockRouter) ->
 
 def test_default_source_is_created() -> None:
     assert create_server().name == "sancocho"
+
+
+def _rate(value: str, start: str, end: str) -> dict[str, str]:
+    return {
+        "valor": value,
+        "unidad": "COP",
+        "vigenciadesde": f"{start}T00:00:00.000",
+        "vigenciahasta": f"{end}T00:00:00.000",
+    }
+
+
+@pytest.mark.parametrize(
+    ("args", "key", "expected"),
+    [
+        ({}, "value", "4000"),
+        ({"day": "2024-06-02"}, "value", "4000"),
+        ({"year_average": 2024}, "average", "4000.00"),
+    ],
+)
+async def test_exchange_rate(
+    ss: Supersociedades,
+    mock_api: respx.MockRouter,
+    args: dict[str, Any],
+    key: str,
+    expected: str,
+) -> None:
+    from sancocho import SocrataClient, Trm
+    from sancocho.trm import DATASET
+
+    mock_api.get(f"/resource/{DATASET}.json").mock(
+        return_value=httpx.Response(200, json=[_rate("4000", "2023-12-30", "2024-12-31")])
+    )
+    trm = Trm(SocrataClient(page_size=1_000, max_retries=1))
+    result = await create_server(ss, trm).call_tool("exchange_rate", args)
+    assert isinstance(result, CallToolResult)
+    assert not result.is_error, result
+    assert result.structured_content is not None
+    assert str(result.structured_content[key]) == expected
