@@ -59,9 +59,9 @@ from datetime import date
 from sancocho import Trm
 
 with Trm() as trm:
-    trm.latest().value                # today's rate, COP per USD
+    trm.latest().value  # today's rate, COP per USD
     trm.on(date(2024, 12, 29)).value  # weekends and holidays included
-    trm.average(2024)                 # day-weighted, for converting a whole income statement
+    trm.average(2024)  # day-weighted, for converting a whole income statement
 ```
 
 ## Use it from any AI agent (MCP)
