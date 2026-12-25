@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
       - run: uv sync --locked
@@ -35,7 +35,7 @@ jobs:
         python: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           enable-cache: true
           python-version: ${{ matrix.python }}
@@ -48,7 +48,7 @@ jobs:
     needs: [quality, test]
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
+      - uses: astral-sh/setup-uv@v10.4.2
       - run: uv build
       - uses: actions/upload-artifact@v7
         with:
