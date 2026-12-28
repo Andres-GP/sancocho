@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-27
+
 ### Added
 
 - `BanRep`: interest rates (policy, IBR, DTF, TES), inflation, UVR, COLCAP and any other series of Banco de la República, by name or id, with a searchable catalogue and `adjust` to bring pesos from one month to another.
