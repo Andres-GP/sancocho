@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `BanRep`: interest rates (policy, IBR, DTF, TES), inflation, UVR, COLCAP and any other series of Banco de la República, by name or id, with a searchable catalogue and `adjust` to bring pesos from one month to another.
+- `Insolvency`: companies with an open insolvency case, from the monthly lists of Supersociedades. People in the list are dropped while reading.
+- `ratios`: liquidity, debt, margins, returns and interest coverage per year and scope, with the reported lines and filings behind each one.
+- MCP tools `company_ratios`, `insolvency_status`, `economic_series` and `find_series`.
+- `FinancialLine.months`: how many months a figure covers, when the source states it.
+
+### Changed
+
+- `parse_period` also returns the months covered, and labels it cannot read become `PeriodKind.UNKNOWN` instead of an error. One bad row no longer hides a whole company.
+
+### Fixed
+
+- Income statements and cash flows filed for 2015 to 2017 raised `SourceError`, because the source labels those periods as `2016`, `2016-S2`, `2016-Q4` and other ways. All of them are read now.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

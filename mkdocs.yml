@@ -17,6 +17,9 @@ theme:
 nav:
   - Home: index.md
   - Supersociedades: supersociedades.md
+  - Insolvency: insolvency.md
+  - Ratios: ratios.md
+  - Banco de la República: banrep.md
   - Socrata portals: socrata.md
 plugins:
   - search

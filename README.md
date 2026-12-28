@@ -5,7 +5,7 @@
 **Colombian financial open data, all in one pot.**
 
 Typed, tested Python clients for Colombia's public financial data.
-Start with the audited financial statements of every company Supersociedades supervises, since 2015.
+Company financial statements since 2015, insolvency cases, interest rates, inflation and the exchange rate.
 
 [![CI](https://github.com/Andres-GP/sancocho/actions/workflows/ci.yml/badge.svg)](https://github.com/Andres-GP/sancocho/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/sancocho)](https://pypi.org/project/sancocho/)
@@ -52,6 +52,40 @@ with Supersociedades() as ss:
 
 Every value comes back typed (`Decimal`, `date`, enums) and validated with Pydantic.
 
+Ratios come with the lines and filings behind them, and half-year figures never pass as yearly ones:
+
+```python
+from sancocho import ratios
+
+with Supersociedades() as ss:
+    lines = ss.statements(860005224, "balance") + ss.statements(860005224, "income")
+    for year in ratios(lines):
+        print(year.cutoff, year.scope, year.values.get("debt_ratio"), year.filings)
+```
+
+Is a client or a supplier insolvent? The monthly list, companies only:
+
+```python
+from sancocho import Insolvency
+
+with Insolvency() as ins:
+    case = ins.latest().find(900123456)  # None, or the stage and the date it opened
+```
+
+Interest rates and inflation, from the central bank:
+
+```python
+from datetime import date
+from sancocho import BanRep, Rate
+
+with BanRep() as br:
+    br.series(Rate.POLICY).latest.value  # policy rate today
+    br.series(Rate.IBR_3M).on(date(2024, 6, 30)).value  # the rate in force that day
+    br.series(Rate.TES_10Y).between(date(2024, 1, 1), date(2024, 12, 31))
+    br.adjust(1_000_000, date(2020, 1, 1), date(2025, 1, 1))  # pesos of 2020 in pesos of 2025
+    br.search("vivienda")  # any other series in the catalogue
+```
+
 Need dollars? The official exchange rate (TRM) is in the pot too:
 
 ```python
@@ -86,6 +120,10 @@ pip install "sancocho[mcp]"
 | `financial_statement` | Lines of the balance sheet, income statement or cash flow |
 | `list_concepts` | Exact concept names a company reports, so the agent never guesses them |
 | `latest_value` | Newest reported value of one concept, with its filing id for citation |
+| `company_ratios` | Liquidity, debt, margins and returns per year, with the filings behind them |
+| `insolvency_status` | Whether a company has an open insolvency case, and which month the list is from |
+| `economic_series` | Policy rate, IBR, DTF, TES, inflation, UVR and any other central bank series |
+| `find_series` | Search the central bank's catalogue |
 | `exchange_rate` | Official COP/USD rate for a day, a year average, or the latest |
 
 Every tool is read-only, results are capped so they never flood the model's context, and the server tells the model to cite the filing behind each number.
@@ -97,7 +135,8 @@ Every tool is read-only, results are capped so they never flood the model's cont
 | **Supersociedades** via datos.gov.co | Balance sheet, income statement, cash flow and company profile, NIIF/IFRS, 2015 onwards | ✅ Available |
 | **Any Socrata portal** | Generic `SocrataClient` with paging, retries and app tokens | ✅ Available |
 | **TRM** (Superintendencia Financiera) via datos.gov.co | Daily COP/USD rate since 1991, year averages | ✅ Available |
-| **Banco de la República** | Policy rate, IBR, TES curve | 🛠️ Next |
+| **Supersociedades** insolvency lists | Companies in reorganization or liquidation, monthly | ✅ Available |
+| **Banco de la República** | Policy rate, IBR, DTF, TES, inflation, UVR, COLCAP and the rest of SUAMECA | ✅ Available |
 | **Superintendencia Financiera** | Issuer disclosures (*información relevante*) | 🗺️ Planned |
 
 ## Design choices
@@ -105,6 +144,8 @@ Every tool is read-only, results are capped so they never flood the model's cont
 - **No guessing.** Older filings label periods as *Periodo Actual* / *Periodo Anterior*. The comparative date depends on the statement and on the filing type, so `sancocho` reports it as `PeriodKind.COMPARATIVE` with `period=None` instead of inventing a date.
 - **Values as reported.** No silent unit conversions.
 - **Privacy by default.** Company profiles leave out e-mails, phone numbers and addresses, even though the source includes them.
+- **No people.** The insolvency list also names individuals. They are dropped while reading.
+- **TLS stays on.** Two of the sources forget to send an intermediate certificate. The library ships those two public certificates instead of turning verification off.
 - **Fails loudly.** An unknown format raises `SourceError` with the offending value instead of returning wrong numbers.
 - **Polite client.** Stable paging, exponential backoff on rate limits, and an optional [Socrata app token](https://dev.socrata.com/docs/app-tokens.html) through `SANCOCHO_SOCRATA_APP_TOKEN`.
 
@@ -125,7 +166,7 @@ Contributions are welcome, especially new data sources. Read [CONTRIBUTING.md](C
 
 ## En español
 
-`sancocho` junta los datos financieros públicos de Colombia en una sola librería de Python: estados financieros de las empresas vigiladas por Supersociedades (desde 2015), y pronto las series del Banco de la República y la información relevante de la Superintendencia Financiera. Todo tipado, probado y verificado cada semana contra las fuentes reales.
+`sancocho` junta los datos financieros públicos de Colombia en una sola librería de Python: estados financieros de las empresas vigiladas por Supersociedades (desde 2015), los procesos de insolvencia de cada mes, las tasas de interés y la inflación del Banco de la República, y la TRM. Todo tipado, probado y verificado cada semana contra las fuentes reales.
 
 ## License
 

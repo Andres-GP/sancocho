@@ -10,6 +10,7 @@ Values are returned exactly as reported, without unit conversion.
 from __future__ import annotations
 
 import re
+from calendar import monthrange
 from collections.abc import Iterable, Iterator
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -47,6 +48,8 @@ class PeriodKind(StrEnum):
 
     CURRENT = "current"
     COMPARATIVE = "comparative"
+    UNKNOWN = "unknown"
+    """The source wrote something else in the period column, such as a tax id."""
 
 
 class Framework(StrEnum):
@@ -73,6 +76,8 @@ _SCOPES = {
 }
 _ENTRY_POINT = re.compile(r"NIIF\s+(?P<fw>Plenas|Pymes)\s*-\s*(?P<scope>[A-Za-z]+)", re.IGNORECASE)
 _MONTHS = {
+    # A few filings use English names.
+    "jan": 1, "apr": 4, "aug": 8, "dec": 12,
     "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
     "jul": 7, "ago": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dic": 12,
 }  # fmt: skip
@@ -99,6 +104,12 @@ class FinancialLine(BaseModel):
     current one ends at ``cutoff``; the comparative date is left as ``None`` because it
     depends on the statement and on the filing type, and guessing it would be wrong
     for part of the data.
+    """
+    months: int | None
+    """Months the value covers, when the source states it: 12 for ``2016``, 6 for ``2016-S2``.
+
+    Before 2018 some companies closed their books twice a year, so a half-year figure must
+    not be read as a yearly one. ``None`` for balances and for newer filings.
     """
     concept: str
     value: Decimal | None
@@ -155,23 +166,56 @@ _RELATIVE_PERIODS = {
 }
 
 
-def parse_period(text: str, cutoff: date) -> tuple[PeriodKind, date | None]:
-    """Read a period label: ``2015-dic-31``, ``Periodo Actual`` or ``Periodo Anterior``."""
-    relative = _RELATIVE_PERIODS.get(" ".join(text.lower().split()))
+def parse_period(text: str, cutoff: date) -> tuple[PeriodKind, date | None, int | None]:
+    """Read a period label into its kind, its last day and the months it covers.
+
+    The source has used many: ``Periodo Actual``, ``2015-dic-31``, ``2016``, ``2016-S2``,
+    ``2016-Q4``, ``2016-Q1Q2Q3``, ``2016-dic``, ``2016-ene-01 / 2016-oct-31`` and
+    ``2015-2016``.
+    """
+    label = " ".join(text.lower().split())
+    relative = _RELATIVE_PERIODS.get(label)
     if relative is PeriodKind.CURRENT:
-        return relative, cutoff
+        return relative, cutoff, None
     if relative is PeriodKind.COMPARATIVE:
-        return relative, None
-    period = _parse_date_label(text)
-    return (PeriodKind.CURRENT if period == cutoff else PeriodKind.COMPARATIVE), period
-
-
-def _parse_date_label(text: str) -> date:
+        return relative, None, None
+    two_years = re.fullmatch(r"\d{4}-(\d{4})", label)
+    if two_years:
+        # The exact days are not stated, only the year it ends in.
+        current = int(two_years[1]) == cutoff.year
+        return (PeriodKind.CURRENT if current else PeriodKind.COMPARATIVE), None, None
     try:
-        year, month, day = text.strip().lower().split("-")
-        return date(int(year), _MONTHS[month], int(day))
-    except (ValueError, KeyError) as exc:
-        raise SourceError(f"unreadable period: {text!r}") from exc
+        end, months = _parse_date_label(label)
+    except (ValueError, KeyError):
+        return PeriodKind.UNKNOWN, None, None
+    return (PeriodKind.CURRENT if end == cutoff else PeriodKind.COMPARATIVE), end, months
+
+
+def _parse_date_label(label: str) -> tuple[date, int | None]:
+    if " / " in label:
+        start, end = (_day(part) for part in label.split(" / "))
+        return end, max(round((end - start).days / 30.4), 1)
+    year, _, rest = label.partition("-")
+    if not re.fullmatch(r"20\d\d", year):
+        raise ValueError(label)
+    if not rest:
+        return _month_end(int(year), 12), 12
+    if re.fullmatch(r"s[12]", rest):
+        return _month_end(int(year), int(rest[1]) * 6), 6
+    if re.fullmatch(r"(q[1-4])+", rest):
+        return _month_end(int(year), int(rest[-1]) * 3), len(rest) // 2 * 3
+    if "-" in rest:
+        return _day(label), None
+    return _month_end(int(year), _MONTHS[rest]), 1
+
+
+def _day(text: str) -> date:
+    year, month, day = text.split("-")
+    return date(int(year), _MONTHS[month], int(day))
+
+
+def _month_end(year: int, month: int) -> date:
+    return date(year, month, monthrange(year, month)[1])
 
 
 def _parse_value(text: str | None) -> Decimal | None:
@@ -190,7 +234,7 @@ def _parse_timestamp(text: str) -> date:
 def _line(row: Row, statement: Statement) -> FinancialLine:
     framework, scope = parse_entry_point(row["punto_entrada"])
     cutoff = _parse_timestamp(row["fecha_corte"])
-    period_kind, period = parse_period(row["periodo"], cutoff)
+    period_kind, period, months = parse_period(row.get("periodo", ""), cutoff)
     return FinancialLine(
         nit=int(row["nit"]),
         filing_id=row["numero_radicado"],
@@ -200,6 +244,7 @@ def _line(row: Row, statement: Statement) -> FinancialLine:
         cutoff=cutoff,
         period_kind=period_kind,
         period=period,
+        months=months,
         concept=row["concepto"],
         value=_parse_value(row.get("valor")),
     )
