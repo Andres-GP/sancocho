@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -51,7 +52,10 @@ class YearRatios(BaseModel):
     values: dict[str, Decimal]
     """Plain fractions: ``0.12`` is 12%. A ratio is missing when it cannot be computed."""
     inputs: dict[str, Decimal]
-    """The reported lines, as filed."""
+    """The reported lines, as filed: thousands of pesos."""
+    currency: Literal["COP"] = "COP"
+    unit: Literal["thousands"] = "thousands"
+    """Unit of ``inputs``."""
     filings: tuple[str, ...]
 
 

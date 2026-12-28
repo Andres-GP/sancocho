@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `Supersociedades.search` and the MCP tool `search_companies`: every company that matches a name, with NIT, legal form, status and city. It never picks one. Works with old names, missing accents and the letters the source has broken.
+- `Supersociedades.filings`: which years and scopes a company filed.
+- `currency` and `unit` on every `FinancialLine` and `YearRatios`. The source publishes thousands of COP.
+- MCP answers say why there are no figures: `company_not_found`, `no_filing_for_year`, `no_lines` or `concept_not_found`, with the years that do have filings.
+- Every financial MCP answer has the company name, currency, unit and scopes.
+
+### Changed
+
+- The MCP tools `company_profile`, `latest_value`, `list_concepts` and `company_ratios` now return an object with a `status`, instead of a bare list or null.
+- `latest_value` returns one value per scope. Before, it could take the separate or the consolidated one without saying so.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added
