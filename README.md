@@ -40,12 +40,15 @@ pip install "sancocho[mcp]"     # adds the MCP server for AI agents
 from sancocho import Supersociedades, latest
 
 with Supersociedades() as ss:
+    for match in ss.search("Bavaria"):  # every candidate, never a silent pick
+        print(match.nit, match.name, match.legal_form, match.city)
+
     company = ss.profile(830010665)
     print(company.name, company.status, company.ciiu)
 
     balance = ss.statements(830010665, "balance", year=2018)
     assets = latest(balance, "Total de activos")
-    print(assets.value, assets.cutoff)
+    print(assets.value, assets.unit, assets.currency, assets.cutoff)  # thousands of COP
 
     df = ss.frame(830010665, "income")  # pandas DataFrame
 ```
@@ -116,15 +119,18 @@ pip install "sancocho[mcp]"
 
 | Tool | What it does |
 |---|---|
+| `search_companies` | Every company that matches a name, with its NIT, so the agent never picks the wrong one |
 | `company_profile` | Name, legal form, status, activity and location |
 | `financial_statement` | Lines of the balance sheet, income statement or cash flow |
 | `list_concepts` | Exact concept names a company reports, so the agent never guesses them |
-| `latest_value` | Newest reported value of one concept, with its filing id for citation |
+| `latest_value` | Newest value of one concept, one per scope, with its filing id for citation |
 | `company_ratios` | Liquidity, debt, margins and returns per year, with the filings behind them |
 | `insolvency_status` | Whether a company has an open insolvency case, and which month the list is from |
 | `economic_series` | Policy rate, IBR, DTF, TES, inflation, UVR and any other central bank series |
 | `find_series` | Search the central bank's catalogue |
 | `exchange_rate` | Official COP/USD rate for a day, a year average, or the latest |
+
+Financial tools only take a NIT. Their answers carry the company name, currency, unit, period and scope (individual, separate or consolidated), and tell "did not file for that year" apart from "company not found".
 
 Every tool is read-only, results are capped so they never flood the model's context, and the server tells the model to cite the filing behind each number.
 
@@ -142,7 +148,8 @@ Every tool is read-only, results are capped so they never flood the model's cont
 ## Design choices
 
 - **No guessing.** Older filings label periods as *Periodo Actual* / *Periodo Anterior*. The comparative date depends on the statement and on the filing type, so `sancocho` reports it as `PeriodKind.COMPARATIVE` with `period=None` instead of inventing a date.
-- **Values as reported.** No silent unit conversions.
+- **Values as reported.** No silent unit conversions. Amounts are thousands of COP, and every line says so. A few companies filed in plain pesos by mistake, and the source does not flag them.
+- **Names are not ids.** Searching returns candidates with their NIT. Only the NIT reads figures.
 - **Privacy by default.** Company profiles leave out e-mails, phone numbers and addresses, even though the source includes them.
 - **No people.** The insolvency list also names individuals. They are dropped while reading.
 - **TLS stays on.** Two of the sources forget to send an intermediate certificate. The library ships those two public certificates instead of turning verification off.

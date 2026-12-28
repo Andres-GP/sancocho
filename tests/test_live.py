@@ -19,6 +19,14 @@ def test_real_company_profile_and_balance() -> None:
         assert all(line.nit == 830010665 for line in lines)
 
 
+def test_search_and_filings() -> None:
+    with Supersociedades() as ss:
+        assert 860005224 in {c.nit for c in ss.search("Bavaria S.A.")}
+        assert 860001743 in {c.nit for c in ss.search("paños atlas")}
+        assert len(ss.search("atlas")) > 3
+        assert set(range(2015, 2026)) <= {f.cutoff.year for f in ss.filings(860005224)}
+
+
 def test_income_statements_of_every_period_format() -> None:
     with Supersociedades() as ss:
         lines = ss.statements(860005224, "income")

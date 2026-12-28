@@ -15,7 +15,9 @@ from sancocho.insolvency import Insolvency, InsolvencyCase, InsolvencyList, Proc
 from sancocho.ratios import YearRatios, ratios
 from sancocho.socrata import SocrataClient
 from sancocho.supersociedades import (
+    CompanyMatch,
     CompanyProfile,
+    Filing,
     FinancialLine,
     Framework,
     PeriodKind,
@@ -33,8 +35,10 @@ except PackageNotFoundError:  # pragma: no cover - only when running from a raw 
 
 __all__ = [
     "BanRep",
+    "CompanyMatch",
     "CompanyProfile",
     "ExchangeRate",
+    "Filing",
     "FinancialLine",
     "Framework",
     "Insolvency",
