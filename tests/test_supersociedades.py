@@ -165,6 +165,97 @@ def test_profile_of_unknown_company(ss: Supersociedades, mock_api: respx.MockRou
     assert ss.profile(1) is None
 
 
+NAME = "Raz\ufffdn social de la sociedad"
+
+
+def cover(mock_api: respx.MockRouter, *rows: dict[str, str]) -> respx.Route:
+    return mock_api.get(f"/resource/{Statement.COVER.value}.json").mock(
+        return_value=httpx.Response(200, json=list(rows))
+    )
+
+
+def test_search_returns_every_candidate_best_first(
+    ss: Supersociedades, mock_api: respx.MockRouter
+) -> None:
+    route = cover(
+        mock_api,
+        row(NAME, "GRUPO INVERSIONES ATLAS SAS", nit="4"),
+        row(NAME, "INVERSIONES ATLAS DEL SUR SAS", nit="3"),
+        row(NAME, "Inversiones Atlas Ltda.", nit="2"),
+        row(NAME, "INVERSIONES ATLAS S.A.S.", nit="1"),
+        row(NAME, "INVERSIONES ATLXS SAS", nit="5"),
+        row(NAME, "INVERSIONES ATLAS " + "x" * 200, nit="6"),
+        row(NAME, "ATLAS E INVERSIONES SAS", nit="1", cutoff="2016-12-31"),
+        row("Tipo societario", "03. SOCIEDAD LIMITADA", nit="2"),
+    )
+    found = ss.search("inversiones atlas ltda")
+    assert [c.nit for c in found] == [2, 1, 3, 4]
+    assert found[0].legal_form == "03. SOCIEDAD LIMITADA"
+    assert len(ss.search("Inversiones Atlas", limit=2)) == 2
+    # The wildcards stand for letters the source may have broken.
+    assert "'%_TL_S%'" in route.calls[0].request.url.params["$where"]
+
+
+@pytest.mark.parametrize("text", ["paños atlas", "PANOS ATLAS", "Pa\ufffdos Atlas S.A."])
+def test_search_ignores_accents_and_broken_letters(
+    ss: Supersociedades, mock_api: respx.MockRouter, text: str
+) -> None:
+    cover(mock_api, row(NAME, "PA\ufffdOS ATLAS SA"))
+    assert [c.nit for c in ss.search(text)] == [830010665]
+
+
+def test_search_follows_a_renamed_company(ss: Supersociedades, mock_api: respx.MockRouter) -> None:
+    old = row(NAME, "BAVARIA S.A.", cutoff="2017-12-31")
+    new = row(NAME, "CERVECERIA & CIA S.C.A", cutoff="2024-12-31")
+    mock_api.get(f"/resource/{Statement.COVER.value}.json").mock(
+        side_effect=[httpx.Response(200, json=[old]), httpx.Response(200, json=[old, new, old])]
+    )
+    [found] = ss.search("bavaria")
+    assert (found.name, found.matched_name) == ("CERVECERIA & CIA S.C.A", "BAVARIA S.A.")
+    assert found.last_cutoff == date(2024, 12, 31)
+
+
+@pytest.mark.parametrize("text", ["860005224", "860.005.224-6", " 860005224 - 6 "])
+def test_search_accepts_a_nit(ss: Supersociedades, mock_api: respx.MockRouter, text: str) -> None:
+    route = cover(mock_api, row(NAME, "BAVARIA", nit="860005224"))
+    assert [c.nit for c in ss.search(text)] == [860005224]
+    assert "nit = 860005224" in route.calls[0].request.url.params["$where"]
+
+
+def test_search_without_results(ss: Supersociedades, mock_api: respx.MockRouter) -> None:
+    cover(mock_api)
+    assert ss.search("nadie") == []
+    assert ss.search("999999999") == []
+    # Listed by name, but gone from the second answer.
+    mock_api.get(f"/resource/{Statement.COVER.value}.json").mock(
+        side_effect=[httpx.Response(200, json=[row(NAME, "UNO")]), httpx.Response(200, json=[])]
+    )
+    assert ss.search("uno") == []
+
+
+def test_search_rejects_bad_input(ss: Supersociedades) -> None:
+    with pytest.raises(ValueError, match="two letters"):
+        ss.search("%'")
+    with pytest.raises(ValueError, match="limit"):
+        ss.search("atlas", limit=0)
+
+
+def test_filings(ss: Supersociedades, mock_api: respx.MockRouter) -> None:
+    newest = row(NAME, "ACME", cutoff="2022-12-31")
+    cover(mock_api, newest, newest, row(NAME, "", entry="30 NIIF Plenas - Consolidados"))
+    first, last = ss.filings(1)
+    assert (first.cutoff.year, first.scope, first.name) == (2018, Scope.CONSOLIDATED, None)
+    assert (last.cutoff.year, last.name) == (2022, "ACME")
+
+
+def test_figures_carry_their_unit(ss: Supersociedades, mock_api: respx.MockRouter) -> None:
+    mock_api.get(f"/resource/{Statement.BALANCE.value}.json").mock(
+        return_value=httpx.Response(200, json=[row("Total de activos", "1")])
+    )
+    [line] = ss.statements(1)
+    assert (line.currency, line.unit) == ("COP", "thousands")
+
+
 def test_frame_and_latest(ss: Supersociedades, mock_api: respx.MockRouter) -> None:
     mock_api.get(f"/resource/{Statement.BALANCE.value}.json").mock(
         return_value=httpx.Response(
