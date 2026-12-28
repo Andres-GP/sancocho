@@ -1,13 +1,13 @@
 [project]
 name = "sancocho"
 version = "0.1.0"
-description = "Colombian financial open data in one pot: company financial statements, rates and filings, typed and ready for analysis."
+description = "Colombian financial open data in one pot: company statements, insolvency cases, interest rates and inflation, typed and ready for analysis."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Andrés Felipe García Pedreros" }]
 requires-python = ">=3.11"
-keywords = ["colombia", "open-data", "finance", "supersociedades", "datos-abiertos", "niif", "ifrs"]
+keywords = ["colombia", "open-data", "finance", "supersociedades", "banrep", "insolvency", "mcp", "datos-abiertos", "niif", "ifrs"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",

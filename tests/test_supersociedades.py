@@ -43,26 +43,39 @@ def test_unknown_entry_points_fail_loudly(text: str) -> None:
 CUTOFF = date(2015, 12, 31)
 
 
+C, P, U = PeriodKind.CURRENT, PeriodKind.COMPARATIVE, PeriodKind.UNKNOWN
+
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("2015-dic-31", (PeriodKind.CURRENT, date(2015, 12, 31))),
-        ("2015-ene-01", (PeriodKind.COMPARATIVE, date(2015, 1, 1))),
-        ("2014-sept-30", (PeriodKind.COMPARATIVE, date(2014, 9, 30))),
-        ("Periodo Actual", (PeriodKind.CURRENT, CUTOFF)),
-        ("periodo  anterior", (PeriodKind.COMPARATIVE, None)),
+        ("2015-dic-31", (C, date(2015, 12, 31), None)),
+        ("2015-Dec-31", (C, date(2015, 12, 31), None)),
+        ("2014-sept-30", (P, date(2014, 9, 30), None)),
+        ("Periodo Actual", (C, CUTOFF, None)),
+        (" periodo  anterior ", (P, None, None)),
+        ("2015", (C, date(2015, 12, 31), 12)),
+        ("2014", (P, date(2014, 12, 31), 12)),
+        ("2015-S2", (C, date(2015, 12, 31), 6)),
+        ("2015-S1", (P, date(2015, 6, 30), 6)),
+        ("2015-Q4", (C, date(2015, 12, 31), 3)),
+        ("2015-Q1Q2Q3", (P, date(2015, 9, 30), 9)),
+        ("2015-dic", (C, date(2015, 12, 31), 1)),
+        ("2015-ene-01 / 2015-oct-31", (P, date(2015, 10, 31), 10)),
+        ("2015-dic-16 / 2015-dic-20", (P, date(2015, 12, 20), 1)),
+        ("2014-2015", (C, None, None)),
+        ("2013-2014", (P, None, None)),
+        # The source has tax ids and other slips in the period column.
+        ("900193739", (U, None, None)),
+        ("2015+D001", (U, None, None)),
+        ("2015-xyz-31", (U, None, None)),
+        ("", (U, None, None)),
     ],
 )
-def test_reads_dated_and_relative_periods(
-    text: str, expected: tuple[PeriodKind, date | None]
+def test_reads_every_period_label(
+    text: str, expected: tuple[PeriodKind, date | None, int | None]
 ) -> None:
     assert parse_period(text, CUTOFF) == expected
-
-
-@pytest.mark.parametrize("text", ["2015-xyz-31", "2015/12/31", "dic-31", "Periodo Futuro"])
-def test_rejects_bad_periods(text: str) -> None:
-    with pytest.raises(SourceError):
-        parse_period(text, CUTOFF)
 
 
 def test_concept_key_matches_broken_accents() -> None:
