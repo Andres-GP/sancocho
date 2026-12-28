@@ -1,6 +1,6 @@
 [project]
 name = "sancocho"
-version = "0.1.0"
+version = "0.2.0"
 description = "Colombian financial open data in one pot: company statements, insolvency cases, interest rates and inflation, typed and ready for analysis."
 readme = "README.md"
 license = "MIT"
