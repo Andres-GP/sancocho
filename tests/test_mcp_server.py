@@ -1,11 +1,25 @@
+from datetime import date
+from decimal import Decimal
 from typing import Any
 
 import httpx
 import pytest
 import respx
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult
 
-from sancocho import Statement, Supersociedades
+from sancocho import (
+    BanRep,
+    Insolvency,
+    InsolvencyCase,
+    InsolvencyList,
+    Observation,
+    Proceeding,
+    Series,
+    Statement,
+    Supersociedades,
+    Topic,
+)
 from sancocho.mcp_server import MAX_LINES, create_server
 
 from .conftest import row
@@ -37,6 +51,10 @@ async def test_lists_read_only_tools(ss: Supersociedades) -> None:
         "list_concepts",
         "latest_value",
         "exchange_rate",
+        "company_ratios",
+        "insolvency_status",
+        "economic_series",
+        "find_series",
     }
     assert all(t.annotations and t.annotations.read_only_hint for t in tools)
 
@@ -127,3 +145,67 @@ async def test_exchange_rate(
     assert not result.is_error, result
     assert result.structured_content is not None
     assert str(result.structured_content[key]) == expected
+
+
+async def test_company_ratios(ss: Supersociedades, mock_api: respx.MockRouter) -> None:
+    mock_api.get(f"/resource/{Statement.BALANCE.value}.json").mock(
+        return_value=httpx.Response(
+            200, json=[row("Total de activos", "10"), row("Total pasivos", "4")]
+        )
+    )
+    mock_api.get(f"/resource/{Statement.INCOME.value}.json").mock(
+        return_value=httpx.Response(200, json=[])
+    )
+    [year] = await call(ss, "company_ratios", {"nit": 1})
+    assert year["values"] == {"debt_ratio": "0.4000"}
+
+
+async def test_insolvency_status(ss: Supersociedades, monkeypatch: pytest.MonkeyPatch) -> None:
+    case = InsolvencyCase(
+        nit=900000001,
+        name="UNO",
+        proceeding=Proceeding.LIQUIDATION,
+        opened=None,
+        department=None,
+        city=None,
+    )
+    newest = InsolvencyList(year=2026, month=3, source="url", cases=(case,))
+    lists = Insolvency()
+    monkeypatch.setattr(lists, "latest", lambda: newest)
+    server = create_server(ss, insolvency=lists)
+    for nit, found in ((900000001, True), (900000002, False)):
+        out = await server.call_tool("insolvency_status", {"nit": nit})
+        assert isinstance(out, CallToolResult)
+        assert out.structured_content is not None
+        assert out.structured_content["found"] is found
+        assert out.structured_content["list_month"] == "2026-03"
+
+
+async def test_economic_series(ss: Supersociedades, monkeypatch: pytest.MonkeyPatch) -> None:
+    days = tuple(Observation(day=date(2024, 1, d), value=Decimal(d)) for d in (1, 2, 3))
+    asked: list[int] = []
+
+    def fake(series: int) -> Series:
+        asked.append(int(series))
+        return Series(id=59, name="n", unit="%", frequency="d", source="s", observations=days)
+
+    bank = BanRep()
+    monkeypatch.setattr(bank, "series", fake)
+    monkeypatch.setattr(bank, "search", lambda _t: [Topic(name="IBR", path="", series=(241,))])
+    server = create_server(ss, banrep=bank)
+
+    async def values(**args: str) -> int:
+        out = await server.call_tool("economic_series", args)
+        assert isinstance(out, CallToolResult)
+        assert out.structured_content is not None
+        return int(out.structured_content["total"])
+
+    assert await values(series="IBR overnight") == 3
+    assert await values(series="59", start="2024-01-02") == 2
+    assert await values(series="tes_10y", end="2024-01-01") == 1
+    assert asked == [15324, 59, 15274]
+    with pytest.raises(ToolError, match="find_series"):
+        await server.call_tool("economic_series", {"series": "bitcoin"})
+    found = await server.call_tool("find_series", {"text": "ibr"})
+    assert isinstance(found, CallToolResult)
+    assert found.structured_content == {"result": [{"name": "IBR", "path": "", "series": [241]}]}
